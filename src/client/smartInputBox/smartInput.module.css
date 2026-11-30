@@ -3,11 +3,6 @@
    （移植原 prompt-button.css + panelModal/tabs/prompt/styles.css 下拉部分）
    ============================================ */
 
-.floatingRow {
-  position: fixed;
-  z-index: 9;
-}
-
 /* 28px 圆形按钮，与宿主工具栏共用主题配色。 */
 .promptBtn {
   position: relative;

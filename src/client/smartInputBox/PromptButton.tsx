@@ -1,6 +1,6 @@
 /**
  * 提示词按钮 + 下拉面板：移植原 PromptButtonManager + prompt-dropdown-ui。
- * 按钮通过 conversation.input.left 读取当前输入框状态，浮在输入框卡片左侧。
+ * 按钮从 conversation.input.left 槽位挂载，显示在输入框工具行的「命令」按钮右侧。
  * 点击弹出固定尺寸（320x400）向上展开的下拉：提示词 Tab（搜索/列表/空态）
  * + 常用设置 Tab（反馈、GitHub Star、AI 完成提醒、阻止跳底开关、换行发送设置）。
  * 点提示词把内容追加进输入框草稿（原 _defaultInsertText 的 textarea 分支）。
@@ -47,6 +47,9 @@ function appendPromptText(existingText: string, text: string): string {
   return `${cleanedText}\n\n${text}\n\n`
 }
 
+/** 宿主「命令」按钮（工具行里唯一的 listbox 弹出按钮，InputBar 的 .add）。 */
+const COMMAND_BTN_SELECTOR = 'button[aria-haspopup="listbox"]'
+
 /**
  * 提示词库 tooltip 配色：单套固定形态，直接引宿主原生 tooltip 的 token
  * （ui-primitives Tooltip 的深色底板 + 恒白文字；边框取底色即隐形）。
@@ -57,65 +60,43 @@ const LIBRARY_TIP_COLOR = {
   borderColor: 'var(--dsw-alias-tooltip-bg)',
 } as const
 
-interface ComposerPosition {
-  readonly top: number
-  readonly left: number
-}
-
-/** 通过槽位中的锚点跟踪当前输入框，避免多个会话共用页面时定位到别的卡片。 */
-function useComposerPosition(
-  markerRef: RefObject<HTMLSpanElement>,
-  buttonRef: RefObject<HTMLButtonElement>,
-  enabled: boolean,
-): ComposerPosition | null {
-  const [position, setPosition] = useState<ComposerPosition | null>(null)
+/** 从当前输入框的槽位定位工具行，将按钮插在「命令」按钮之后。 */
+function useCommandSideSeat(markerRef: RefObject<HTMLElement | null>, enabled: boolean): HTMLElement | null {
+  const [seat, setSeat] = useState<HTMLElement | null>(null)
 
   useLayoutEffect(() => {
-    const card = markerRef.current?.closest('[data-composer-card]')
-    if (!enabled || !card) {
-      setPosition(null)
-      return
+    if (!enabled) return
+    const marker = markerRef.current
+    const card = marker?.closest('[data-composer-card]')
+    if (!marker || !card) return
+
+    // 槽位条目外面有宿主的包装节点，从锚点向上找到包含命令按钮的工具行。
+    let tools: HTMLElement | null = marker.parentElement
+    while (tools !== null && tools !== card && tools.querySelector(COMMAND_BTN_SELECTOR) === null) {
+      tools = tools.parentElement
+    }
+    if (tools === null || tools === card) return
+    const commandBtn = tools.querySelector(COMMAND_BTN_SELECTOR)
+    if (commandBtn === null) return
+
+    // 命令按钮理论上可能被再包一层，锚定到工具行的直接子节点。
+    let anchorTop: Element = commandBtn
+    while (anchorTop.parentElement !== null && anchorTop.parentElement !== tools) {
+      anchorTop = anchorTop.parentElement
     }
 
-    let frame = 0
-    const measure = () => {
-      const rect = card.getBoundingClientRect()
-      const button = buttonRef.current
-      if (!button || !rect.width || !rect.height) {
-        setPosition(null)
-        return
-      }
-      const edge = 8
-      const top = Math.max(edge, Math.min(rect.top + 10, window.innerHeight - button.offsetHeight - edge))
-      const left = Math.max(edge, rect.left - 10 - button.offsetWidth)
-      setPosition(previous => previous?.top === top && previous.left === left ? previous : { top, left })
-    }
-    function schedule() {
-      if (frame) return
-      frame = requestAnimationFrame(() => {
-        frame = 0
-        measure()
-      })
-    }
-
-    measure()
-    const observer = new ResizeObserver(schedule)
-    observer.observe(card)
-    const seat = card.closest('[data-composer-seat]')
-    if (seat) observer.observe(seat)
-    window.addEventListener('resize', schedule)
-    window.addEventListener('scroll', schedule, true)
-    document.addEventListener('transitionend', schedule)
+    const container = document.createElement('div')
+    // 让 portal 中的按钮直接参与工具行的 flex 布局。
+    container.style.display = 'contents'
+    tools.insertBefore(container, anchorTop.nextSibling)
+    setSeat(container)
     return () => {
-      observer.disconnect()
-      cancelAnimationFrame(frame)
-      window.removeEventListener('resize', schedule)
-      window.removeEventListener('scroll', schedule, true)
-      document.removeEventListener('transitionend', schedule)
+      container.remove()
+      setSeat(null)
     }
-  }, [enabled, markerRef, buttonRef])
+  }, [enabled, markerRef])
 
-  return position
+  return seat
 }
 
 /** 完整 props：输入工具行槽位运行时 + 词典。 */
@@ -148,7 +129,7 @@ export function PromptButton({ useInput, useSession, inputActions, t, openPlugin
   const draftRef = useRef(draft)
   draftRef.current = draft
 
-  const position = useComposerPosition(markerRef, btnRef, settings.promptButtonEnabled)
+  const seat = useCommandSideSeat(markerRef, settings.promptButtonEnabled)
 
   // 智能回车：随本组件（composer 存在期）挂载。
   useSmartEnter((mode) => {
@@ -217,15 +198,11 @@ export function PromptButton({ useInput, useSession, inputActions, t, openPlugin
   return (
     <>
       <span ref={markerRef} hidden />
-      {position ? createPortal(
-        <div className={css.floatingRow} style={position}>{button}</div>,
-        document.body,
-      ) : button}
+      {seat !== null ? createPortal(button, seat) : button}
       {open
         ? (
           <PromptDropdown
             anchor={btnRef.current}
-            position={position}
             dark={dark}
             prompts={prompts}
             preventAutoScrollEnabled={settings.preventAutoScrollEnabled}
@@ -245,7 +222,6 @@ export function PromptButton({ useInput, useSession, inputActions, t, openPlugin
 
 interface PromptDropdownProps {
   readonly anchor: HTMLElement | null
-  readonly position: ComposerPosition | null
   readonly dark: boolean
   readonly prompts: readonly Prompt[]
   readonly preventAutoScrollEnabled: boolean
@@ -256,7 +232,7 @@ interface PromptDropdownProps {
 }
 
 /** 提示词下拉面板（原 createPromptDropdownUI，portal 到 body）。 */
-function PromptDropdown({ anchor, position, dark, prompts, preventAutoScrollEnabled, t, openPluginVersions, onClose, onItemClick }: PromptDropdownProps) {
+function PromptDropdown({ anchor, dark, prompts, preventAutoScrollEnabled, t, openPluginVersions, onClose, onItemClick }: PromptDropdownProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
   const [activeTab, setActiveTab] = useState<'prompts' | 'common-settings'>('prompts')
@@ -266,20 +242,20 @@ function PromptDropdown({ anchor, position, dark, prompts, preventAutoScrollEnab
   useLayoutEffect(() => {
     const el = containerRef.current
     if (el === null || anchor === null) return
-    const buttonRect = anchor.getBoundingClientRect()
-
-    let left = buttonRect.left
-    if (left + DROPDOWN_WIDTH > window.innerWidth - 8) {
-      left = window.innerWidth - DROPDOWN_WIDTH - 8
+    const place = () => {
+      const buttonRect = anchor.getBoundingClientRect()
+      const left = Math.max(8, Math.min(buttonRect.left, window.innerWidth - DROPDOWN_WIDTH - 8))
+      const top = Math.max(TOP_PADDING, buttonRect.top - GAP - DROPDOWN_HEIGHT)
+      el.style.left = `${left}px`
+      el.style.top = `${top}px`
     }
-    left = Math.max(8, left)
-    const top = Math.max(TOP_PADDING, buttonRect.top - GAP - DROPDOWN_HEIGHT)
 
     el.style.width = `${DROPDOWN_WIDTH}px`
     el.style.height = `${DROPDOWN_HEIGHT}px`
-    el.style.left = `${left}px`
-    el.style.top = `${top}px`
-  }, [anchor, position])
+    place()
+    window.addEventListener('resize', place)
+    return () => { window.removeEventListener('resize', place) }
+  }, [anchor])
 
   // 入场动画（原 requestAnimationFrame 加 visible 类）。
   useEffect(() => {
