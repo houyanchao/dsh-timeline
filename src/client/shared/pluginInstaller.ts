@@ -4,7 +4,7 @@ import type {} from '@deepseek-ai/dsh-client-connection/client'
 const npmRegistry = 'https://registry.npmjs.org/'
 const publishedVersion = /^\d+\.\d+\.\d+(?:-[\da-z-]+(?:\.[\da-z-]+)*)?(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?$/i
 
-export type RecommendedPackageName = 'dsh-open-model' | 'dsh-use-chatgpt'
+export type RecommendedPackageName = 'dsh-tab-plugin' | 'dsh-open-model' | 'dsh-use-chatgpt'
 
 export interface PluginInstallState {
   readonly inventory: 'unavailable' | 'loading' | 'ready' | 'failed'

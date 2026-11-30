@@ -85,19 +85,13 @@
   cursor: pointer;
 }
 button.pluginAction:enabled:hover { background: var(--about-hover); }
-a.pluginAction {
+a.pluginAction,
+button.pluginAction[data-state='install']:enabled {
   background: var(--dsw-static-neutral-bluish-1000, #0f1115); color: #fff; border-color: rgb(255 255 255 / 18%);
 }
-a.pluginAction:hover { background: var(--dsw-static-neutral-bluish-850, #2c2c2e); }
+a.pluginAction:hover,
+button.pluginAction[data-state='install']:enabled:hover { background: var(--dsw-static-neutral-bluish-850, #2c2c2e); }
 .pluginAction:disabled { color: var(--about-muted); cursor: default; }
-.pluginAction[data-state='install']:enabled {
-  border-color: transparent;
-  background: var(--about-ink);
-  color: var(--about-surface);
-}
-.pluginAction[data-state='install']:enabled:hover {
-  background: color-mix(in srgb, var(--about-ink) 84%, var(--about-surface));
-}
 .pluginAction[data-state='installed'] { border-color: transparent; background: var(--about-soft); }
 .pluginAction[data-state='installed']::before {
   content: '';
