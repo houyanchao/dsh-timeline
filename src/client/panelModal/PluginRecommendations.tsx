@@ -7,10 +7,10 @@ import css from './about.module.css'
 
 const plugins = [
   {
-    title: 'dsh-tab-plugin',
-    name: 'dsh-tab-plugin',
+    title: 'dsh-tab-bar',
+    name: 'dsh-tab-bar',
     description: 'recommend.tabBar',
-    guide: 'https://github.com/houyanchao/dsh-tab-plugin#-安装',
+    guide: 'https://github.com/houyanchao/dsh-tab-bar#-安装',
   },
   {
     title: 'dsh-open-model',
