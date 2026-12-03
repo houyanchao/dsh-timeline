@@ -206,7 +206,7 @@ export const zh = {
   'about.feedbackGithub': 'GitHub Issues',
   'about.feedbackEmail': '复制邮箱',
   'recommend.title': '作者的其他插件',
-  'recommend.tabBar': '像用浏览器一样管理对话。每个对话一个标签页，点一下就能切换。',
+  'recommend.tabBar': '像浏览器一样，每个会话一个标签，高效切换。',
   'recommend.freeModel': '为 DSH 提供免费模型，让 DSH 直接使用你的 ChatGPT 套餐额度。',
   'recommend.useChatGPT': '关联 ChatGPT 账号，在 DSH 中使用套餐额度，并切换账号和模型。',
   'recommend.browser': '为 ChatGPT、Gemini、DeepSeek 等网页添加对话时间轴、收藏夹和提示词库。',
